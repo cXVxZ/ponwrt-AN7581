@@ -113,6 +113,22 @@ if [ -d "./feeds/pon_userspace" ] && [ -f "$TOP_DIR/patches/03-pon-userspace-ipt
     ./scripts/feeds install -p pon_userspace -f || true
 fi
 
+if [ -d "./feeds/pon_userspace" ] && [ -f "$TOP_DIR/patches/07-pon-userspace-ctc-preserve-all-vlans.patch" ]; then
+    if ! grep -q "MAX_VLAN_OBJECTS" "./feeds/pon_userspace/airoha-pon-daemons/src/src/oam/ctc.rs" 2>/dev/null; then
+        echo "--> Applying CTC OAM preserve-all-VLANs patch (upstream pon-userspace PR #14)..."
+        (cd feeds/pon_userspace && git apply --check "$TOP_DIR/patches/07-pon-userspace-ctc-preserve-all-vlans.patch" && git apply "$TOP_DIR/patches/07-pon-userspace-ctc-preserve-all-vlans.patch")
+    fi
+    ./scripts/feeds install -p pon_userspace -f
+fi
+
+if [ -d "./feeds/pon_userspace" ] && [ -f "$TOP_DIR/patches/08-pon-userspace-huawei-omci-me.patch" ]; then
+    if ! grep -q "CLASS_VENDOR_65346" "./feeds/pon_userspace/airoha-pon-daemons/src/src/omci/schema.rs" 2>/dev/null; then
+        echo "--> Applying Huawei OLT OMCI vendor ME & ANI-G patch (upstream pon-userspace PR #17)..."
+        (cd feeds/pon_userspace && git apply --check "$TOP_DIR/patches/08-pon-userspace-huawei-omci-me.patch" && git apply "$TOP_DIR/patches/08-pon-userspace-huawei-omci-me.patch")
+    fi
+    ./scripts/feeds install -p pon_userspace -f
+fi
+
 # 6. 升级 tailscale 核心至最新稳定版 1.104.7 (安全网状互联)
 TAILSCALE_MK="./feeds/packages/net/tailscale/Makefile"
 if [ -f "$TAILSCALE_MK" ] && ! grep -q "PKG_VERSION:=1.104.7" "$TAILSCALE_MK"; then
@@ -122,15 +138,6 @@ if [ -f "$TAILSCALE_MK" ] && ! grep -q "PKG_VERSION:=1.104.7" "$TAILSCALE_MK"; t
         -e 's/^PKG_HASH:=.*$/PKG_HASH:=fa1c922b33d0f6db6b073800d7a62fa84081323d247b21547c63a98ed7ecac14/' \
         "$TAILSCALE_MK"
     rm -f ./tmp/.packageinfo ./tmp/.config-package.in 2>/dev/null || true
-fi
-
-# 7. 修复 ttyd 1.7.7 与 libwebsockets 5.1.0 外部 libuv 事件循环兼容问题（监听即退出）
-if [ -d "./feeds/packages/utils/ttyd" ] && [ -f "$TOP_DIR/patches/ttyd-101-run-libuv-loop-directly-for-lws-5.1.patch" ]; then
-    echo "--> Installing ttyd libwebsockets 5.1.0 event loop patch..."
-    mkdir -p ./feeds/packages/utils/ttyd/patches
-    cp -f "$TOP_DIR/patches/ttyd-101-run-libuv-loop-directly-for-lws-5.1.patch" \
-        ./feeds/packages/utils/ttyd/patches/101-run-libuv-loop-directly-for-lws-5.1.patch
-    ./scripts/feeds install -p packages -f ttyd || true
 fi
 
 # 7.1 修复 LuCI Web 刷写系统在大配置保留压缩超过 5 秒时过早重连刷新页面问题
